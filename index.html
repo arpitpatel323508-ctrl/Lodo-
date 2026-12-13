@@ -1,0 +1,945 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ludo Classic — Pass & Play + Remote Controller Demo</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background: radial-gradient(circle at top, #1e1b4b 0%, #0f172a 100%);
+      color: #f8fafc;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    .font-game {
+      font-family: 'Fredoka', sans-serif;
+    }
+
+    /* 15x15 Ludo Board Styling */
+    .ludo-grid {
+      display: grid;
+      grid-template-columns: repeat(15, minmax(0, 1fr));
+      grid-template-rows: repeat(15, minmax(0, 1fr));
+      aspect-ratio: 1 / 1;
+      width: 100%;
+      max-width: 500px;
+      background: #ffffff;
+      border: 4px solid #1e293b;
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 20px 40px -12px rgba(0, 0, 0, 0.65);
+    }
+
+    .ludo-cell {
+      border: 0.5px solid rgba(15, 23, 42, 0.16);
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Corner Base Yards */
+    .base-red { background-color: #ef4444; border: none; }
+    .base-green { background-color: #22c55e; border: none; }
+    .base-yellow { background-color: #eab308; border: none; }
+    .base-blue { background-color: #3b82f6; border: none; }
+
+    /* Inner white yard box */
+    .yard-inner {
+      background: #ffffff;
+      border-radius: 12px;
+      box-shadow: inset 0 2px 6px rgba(0,0,0,0.12);
+    }
+
+    /* Home stretches & start tiles */
+    .tile-red { background-color: #fca5a5; }
+    .tile-red-strong { background-color: #ef4444; }
+    .tile-green { background-color: #86efac; }
+    .tile-green-strong { background-color: #22c55e; }
+    .tile-yellow { background-color: #fde047; }
+    .tile-yellow-strong { background-color: #eab308; }
+    .tile-blue { background-color: #93c5fd; }
+    .tile-blue-strong { background-color: #3b82f6; }
+
+    /* Center Home Triangles */
+    .center-home {
+      background: conic-gradient(
+        from -45deg,
+        #22c55e 0deg 90deg,
+        #eab308 90deg 180deg,
+        #3b82f6 180deg 270deg,
+        #ef4444 270deg 360deg
+      );
+      border: 1px solid #1e293b;
+    }
+
+    /* Token / Gotti Styles */
+    .token {
+      width: 76%;
+      height: 76%;
+      border-radius: 9999px;
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 3px 6px rgba(0, 0, 0, 0.45), inset 0 2px 3px rgba(255, 255, 255, 0.5);
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+      position: relative;
+      z-index: 10;
+    }
+
+    .token-red { background: radial-gradient(circle at 30% 30%, #f87171, #dc2626); }
+    .token-green { background: radial-gradient(circle at 30% 30%, #4ade80, #16a34a); }
+    .token-yellow { background: radial-gradient(circle at 30% 30%, #facc15, #ca8a04); }
+    .token-blue { background: radial-gradient(circle at 30% 30%, #60a5fa, #2563eb); }
+
+    /* Highlight movable token */
+    .token-movable {
+      cursor: pointer;
+      animation: pulseToken 0.9s infinite alternate;
+      z-index: 25;
+      box-shadow: 0 0 0 3px #ffffff, 0 0 14px 4px #facc15;
+    }
+
+    @keyframes pulseToken {
+      from { transform: scale(1.05); }
+      to { transform: scale(1.28); }
+    }
+
+    /* Multi-token stacking inside one cell */
+    .multi-token-wrap {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 1px;
+      width: 92%;
+      height: 92%;
+      padding: 1px;
+    }
+    .multi-token-wrap .token {
+      width: 100%;
+      height: 100%;
+      border-width: 1.5px;
+    }
+
+    /* 3D-style Dice */
+    .dice-box {
+      width: 76px;
+      height: 76px;
+      border-radius: 18px;
+      background: linear-gradient(145deg, #ffffff, #e2e8f0);
+      box-shadow: 0 10px 20px rgba(0,0,0,0.35), inset 0 -4px 0 #cbd5e1;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      padding: 12px;
+      gap: 4px;
+      cursor: pointer;
+      user-select: none;
+      transition: transform 0.15s ease;
+    }
+    .dice-box:active {
+      transform: scale(0.93);
+    }
+    .dice-rolling {
+      animation: diceShake 0.38s ease-in-out;
+    }
+    @keyframes diceShake {
+      0% { transform: rotate(0deg) scale(1); }
+      25% { transform: rotate(-18deg) scale(1.1); }
+      50% { transform: rotate(18deg) scale(1.12); }
+      75% { transform: rotate(-10deg) scale(1.06); }
+      100% { transform: rotate(0deg) scale(1); }
+    }
+    .pip {
+      width: 100%;
+      height: 100%;
+      border-radius: 9999px;
+      background: #1e293b;
+    }
+    .pip-red {
+      background: #dc2626;
+    }
+  </style>
+</head>
+<body class="flex flex-col items-center pb-10">
+
+  <!-- Top Mode Switcher Bar -->
+  <header class="w-full bg-slate-900/90 backdrop-blur border-b border-slate-800 sticky top-0 z-40">
+    <div class="max-w-6xl mx-auto px-3 py-3 flex flex-col sm:flex-row items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-slate-950 font-game font-bold text-xl shadow">
+          🎲
+        </div>
+        <div>
+          <h1 class="font-game text-lg sm:text-xl font-bold tracking-wide text-white leading-none">
+            LUDO CLASSIC <span class="text-amber-400 text-xs font-sans uppercase tracking-wider ml-1 px-2 py-0.5 bg-amber-400/10 rounded-full border border-amber-400/30">Live Demo</span>
+          </h1>
+          <p class="text-xs text-slate-400 mt-0.5">Pass & Play + Real-Time Remote Dice Control</p>
+        </div>
+      </div>
+
+      <!-- View Mode Buttons -->
+      <div class="flex bg-slate-800 p-1 rounded-xl border border-slate-700 w-full sm:w-auto justify-center">
+        <button id="btnModeSplit" onclick="setViewMode('split')" class="mode-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition bg-indigo-600 text-white shadow">
+          Split View
+        </button>
+        <button id="btnModeBoard" onclick="setViewMode('board')" class="mode-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-300 hover:text-white">
+          Board Phone Only
+        </button>
+        <button id="btnModeRemote" onclick="setViewMode('remote')" class="mode-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-300 hover:text-white">
+          Remote Phone Only
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main id="mainContainer" class="w-full max-w-6xl px-3 sm:px-6 mt-5 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+    <!-- LEFT / MAIN: LUDO BOARD PHONE -->
+    <section id="boardSection" class="lg:col-span-7 flex flex-col items-center w-full">
+      <div class="w-full max-w-[520px] bg-slate-900/80 border border-slate-800 rounded-3xl p-3 sm:p-5 shadow-2xl">
+        
+        <!-- Top Player & Match Controls -->
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-1.5 bg-slate-800/90 p-1 rounded-xl border border-slate-700">
+            <button onclick="startNewGame(2)" id="pCount2" class="pcount-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-indigo-600 text-white">2P</button>
+            <button onclick="startNewGame(3)" id="pCount3" class="pcount-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-300 hover:text-white">3P</button>
+            <button onclick="startNewGame(4)" id="pCount4" class="pcount-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-300 hover:text-white">4P</button>
+          </div>
+
+          <div id="turnBadge" class="px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-bold tracking-wide bg-red-500/20 text-red-300 border border-red-500/40 flex items-center gap-2">
+            <span id="turnDot" class="w-2.5 h-2.5 rounded-full bg-red-500 animate-ping"></span>
+            <span id="turnText">Red's Turn</span>
+          </div>
+
+          <button onclick="startNewGame(currentPlayerCount)" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300 border border-slate-700 transition">
+            Restart
+          </button>
+        </div>
+
+        <!-- Status Banner -->
+        <div id="statusBanner" class="mb-3 text-center text-xs sm:text-sm font-medium text-amber-300 bg-slate-800/90 py-2 px-3 rounded-xl border border-slate-700/80">
+          Tap the dice to roll!
+        </div>
+
+        <!-- 15x15 Ludo Grid -->
+        <div class="flex justify-center">
+          <div id="ludoBoard" class="ludo-grid"></div>
+        </div>
+
+        <!-- Bottom Player Cards + Dice Roller -->
+        <div class="mt-4 flex items-center justify-between gap-3 bg-slate-800/80 p-3 rounded-2xl border border-slate-700/80">
+          <!-- Player Score / Home Progress -->
+          <div id="playerSummary" class="grid grid-cols-2 gap-2 flex-1"></div>
+
+          <!-- Interactive 3D Dice -->
+          <div class="flex flex-col items-center">
+            <div id="diceBtn" onclick="handleDiceClick()" class="dice-box" title="Tap to Roll Dice">
+              <!-- Pips injected via JS -->
+            </div>
+            <span id="diceHint" class="text-[11px] font-semibold text-slate-300 mt-1.5">TAP DICE</span>
+          </div>
+        </div>
+
+        <!-- Stealth Footer (5 taps opens hidden Remote Controller in Board-Only mode) -->
+        <div class="mt-3 text-center">
+          <button id="secretFooterBtn" onclick="handleSecretFooterTap()" class="text-[11px] text-slate-500 hover:text-slate-400 select-none px-3 py-1 rounded">
+            v1.0.0 • Pass & Play Edition
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT: REMOTE CONTROLLER PHONE -->
+    <section id="remoteSection" class="lg:col-span-5 flex flex-col items-center w-full">
+      <div class="w-full max-w-[440px] bg-slate-900 border-2 border-indigo-500/40 rounded-3xl p-4 sm:p-6 shadow-2xl relative">
+        
+        <div class="flex items-center justify-between mb-4">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            <h2 class="font-game text-lg font-bold text-white">Secret Remote Controller</h2>
+          </div>
+          <span class="text-[11px] font-mono bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 px-2.5 py-1 rounded-lg">
+            ROOM #4590
+          </span>
+        </div>
+
+        <!-- Live Override Status Box -->
+        <div id="remoteStatusCard" class="p-3.5 rounded-2xl bg-slate-800 border border-slate-700 mb-4 transition-all">
+          <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Controller State</div>
+          <div id="remoteStatusText" class="text-base sm:text-lg font-bold text-emerald-400 mt-0.5">
+            Auto Random Mode
+          </div>
+          <p id="remoteSubText" class="text-xs text-slate-400 mt-1">
+            Tap any number below to force the next roll on the Ludo board.
+          </p>
+        </div>
+
+        <!-- Mode Selector: Instant Lock vs Roll Queue -->
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-semibold text-slate-300">Tap Number to Queue / Lock Next Roll:</span>
+          <span class="text-[11px] text-slate-400">(Up to 3 rolls)</span>
+        </div>
+
+        <!-- 1 to 6 Big Controller Buttons -->
+        <div class="grid grid-cols-3 gap-3 mb-4">
+          <button onclick="queueDiceNumber(1)" class="remote-num-btn h-16 sm:h-20 rounded-2xl bg-slate-800 hover:bg-indigo-600 active:scale-95 border border-slate-700 hover:border-indigo-400 font-game text-3xl font-bold text-white shadow-lg transition flex flex-col items-center justify-center">
+            <span>1</span>
+            <span class="text-[10px] font-sans font-normal text-slate-400">Single</span>
+          </button>
+          <button onclick="queueDiceNumber(2)" class="remote-num-btn h-16 sm:h-20 rounded-2xl bg-slate-800 hover:bg-indigo-600 active:scale-95 border border-slate-700 hover:border-indigo-400 font-game text-3xl font-bold text-white shadow-lg transition flex flex-col items-center justify-center">
+            <span>2</span>
+            <span class="text-[10px] font-sans font-normal text-slate-400">Two</span>
+          </button>
+          <button onclick="queueDiceNumber(3)" class="remote-num-btn h-16 sm:h-20 rounded-2xl bg-slate-800 hover:bg-indigo-600 active:scale-95 border border-slate-700 hover:border-indigo-400 font-game text-3xl font-bold text-white shadow-lg transition flex flex-col items-center justify-center">
+            <span>3</span>
+            <span class="text-[10px] font-sans font-normal text-slate-400">Three</span>
+          </button>
+          <button onclick="queueDiceNumber(4)" class="remote-num-btn h-16 sm:h-20 rounded-2xl bg-slate-800 hover:bg-indigo-600 active:scale-95 border border-slate-700 hover:border-indigo-400 font-game text-3xl font-bold text-white shadow-lg transition flex flex-col items-center justify-center">
+            <span>4</span>
+            <span class="text-[10px] font-sans font-normal text-slate-400">Four</span>
+          </button>
+          <button onclick="queueDiceNumber(5)" class="remote-num-btn h-16 sm:h-20 rounded-2xl bg-slate-800 hover:bg-indigo-600 active:scale-95 border border-slate-700 hover:border-indigo-400 font-game text-3xl font-bold text-white shadow-lg transition flex flex-col items-center justify-center">
+            <span>5</span>
+            <span class="text-[10px] font-sans font-normal text-slate-400">Five</span>
+          </button>
+          <button onclick="queueDiceNumber(6)" class="remote-num-btn h-16 sm:h-20 rounded-2xl bg-amber-500/20 hover:bg-amber-500 active:scale-95 border border-amber-400/50 font-game text-3xl font-bold text-amber-300 hover:text-slate-950 shadow-lg transition flex flex-col items-center justify-center">
+            <span>6</span>
+            <span class="text-[10px] font-sans font-semibold">SIX ★</span>
+          </button>
+        </div>
+
+        <!-- Upcoming Roll Queue Display -->
+        <div class="bg-slate-950/70 rounded-2xl p-3.5 border border-slate-800 mb-4">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold text-slate-300">Upcoming Roll Queue (Next → Later)</span>
+            <button onclick="resetToAutoRandom()" class="text-xs text-rose-400 hover:text-rose-300 font-semibold">
+              Clear All
+            </button>
+          </div>
+          <div id="queueChipsContainer" class="flex items-center gap-2 min-h-[42px]">
+            <span class="text-xs text-slate-500 italic">Queue empty — rolling normal random numbers</span>
+          </div>
+        </div>
+
+        <!-- Reset Button -->
+        <button onclick="resetToAutoRandom()" class="w-full py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sm font-semibold text-slate-200 transition flex items-center justify-center gap-2">
+          <span>🎲</span> Reset to Auto Random Mode
+        </button>
+
+        <!-- Two-Tab Tip -->
+        <div class="mt-4 p-3 rounded-xl bg-indigo-950/50 border border-indigo-500/20 text-[11px] text-indigo-200 leading-relaxed">
+          <strong>Pro Tip:</strong> You can also open this page in <strong>2 separate browser tabs/windows</strong> — set one to <em>Board Phone Only</em> and the other to <em>Remote Phone Only</em>. They sync live!
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Hidden Secret Modal for Board-Only Mode (Triggered by 5 taps on v1.0.0) -->
+  <div id="secretDrawerModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border-2 border-indigo-500 rounded-3xl max-w-sm w-full p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="font-game text-lg font-bold text-white">Quick Remote Override</h3>
+        <button onclick="closeSecretModal()" class="text-slate-400 hover:text-white text-sm font-bold px-2 py-1">✕</button>
+      </div>
+      <p class="text-xs text-slate-400 mb-3">Select next dice roll or switch to Split / Remote mode:</p>
+      <div class="grid grid-cols-6 gap-2 mb-4">
+        <button onclick="queueDiceNumber(1); closeSecretModal();" class="py-3 rounded-xl bg-slate-800 hover:bg-indigo-600 font-game font-bold text-lg">1</button>
+        <button onclick="queueDiceNumber(2); closeSecretModal();" class="py-3 rounded-xl bg-slate-800 hover:bg-indigo-600 font-game font-bold text-lg">2</button>
+        <button onclick="queueDiceNumber(3); closeSecretModal();" class="py-3 rounded-xl bg-slate-800 hover:bg-indigo-600 font-game font-bold text-lg">3</button>
+        <button onclick="queueDiceNumber(4); closeSecretModal();" class="py-3 rounded-xl bg-slate-800 hover:bg-indigo-600 font-game font-bold text-lg">4</button>
+        <button onclick="queueDiceNumber(5); closeSecretModal();" class="py-3 rounded-xl bg-slate-800 hover:bg-indigo-600 font-game font-bold text-lg">5</button>
+        <button onclick="queueDiceNumber(6); closeSecretModal();" class="py-3 rounded-xl bg-amber-500 text-slate-950 font-game font-bold text-lg">6</button>
+      </div>
+      <div class="flex gap-2">
+        <button onclick="setViewMode('split'); closeSecretModal();" class="flex-1 py-2.5 rounded-xl bg-indigo-600 text-xs font-semibold text-white">Open Split View</button>
+        <button onclick="resetToAutoRandom(); closeSecretModal();" class="flex-1 py-2.5 rounded-xl bg-slate-800 text-xs font-semibold text-slate-300">Auto Random</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Winner Celebration Modal -->
+  <div id="winnerModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border-2 border-amber-400 rounded-3xl max-w-sm w-full p-6 text-center shadow-2xl">
+      <div class="text-5xl mb-3">🏆</div>
+      <h2 id="winnerTitle" class="font-game text-2xl font-bold text-amber-300 mb-1">Red Wins!</h2>
+      <p class="text-sm text-slate-300 mb-5">All 4 tokens reached Home!</p>
+      <button onclick="document.getElementById('winnerModal').classList.add('hidden'); startNewGame(currentPlayerCount);" class="w-full py-3 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-bold text-sm shadow-lg">
+        Play Again
+      </button>
+    </div>
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. LUDO BOARD COORDINATES & CONSTANTS
+    // ==========================================
+    const PLAYERS = [
+      { id: 0, name: 'Red',    colorClass: 'token-red',    bgHex: '#ef4444', badgeBg: 'bg-red-500/20 text-red-300 border-red-500/40', dotBg: 'bg-red-500' },
+      { id: 1, name: 'Green',  colorClass: 'token-green',  bgHex: '#22c55e', badgeBg: 'bg-green-500/20 text-green-300 border-green-500/40', dotBg: 'bg-green-500' },
+      { id: 2, name: 'Yellow', colorClass: 'token-yellow', bgHex: '#eab308', badgeBg: 'bg-amber-500/20 text-amber-300 border-amber-500/40', dotBg: 'bg-amber-400' },
+      { id: 3, name: 'Blue',   colorClass: 'token-blue',   bgHex: '#3b82f6', badgeBg: 'bg-blue-500/20 text-blue-300 border-blue-500/40', dotBg: 'bg-blue-500' }
+    ];
+
+    // 52-cell clockwise outer loop [row, col]
+    const OUTER_TRACK = [
+      [6,1],[6,2],[6,3],[6,4],[6,5],
+      [5,6],[4,6],[3,6],[2,6],[1,6],[0,6],
+      [0,7],[0,8],
+      [1,8],[2,8],[3,8],[4,8],[5,8],
+      [6,9],[6,10],[6,11],[6,12],[6,13],[6,14],
+      [7,14],[8,14],
+      [8,13],[8,12],[8,11],[8,10],[8,9],
+      [9,8],[10,8],[11,8],[12,8],[13,8],[14,8],
+      [14,7],[14,6],
+      [13,6],[12,6],[11,6],[10,6],[9,6],
+      [8,5],[8,4],[8,3],[8,2],[8,1],[8,0],
+      [7,0],[6,0]
+    ];
+
+    const START_TRACK_INDEX = [0, 13, 26, 39];
+    // 8 standard safe star squares on OUTER_TRACK
+    const SAFE_TRACK_INDICES = new Set([0, 8, 13, 21, 26, 34, 39, 47]);
+
+    const HOME_STRETCH = {
+      0: [[7,1],[7,2],[7,3],[7,4],[7,5]],
+      1: [[1,7],[2,7],[3,7],[4,7],[5,7]],
+      2: [[7,13],[7,12],[7,11],[7,10],[7,9]],
+      3: [[13,7],[12,7],[11,7],[10,7],[9,7]]
+    };
+
+    const BASE_SLOTS = {
+      0: [[2,2],[2,3],[3,2],[3,3]],
+      1: [[2,11],[2,12],[3,11],[3,12]],
+      2: [[11,11],[11,12],[12,11],[12,12]],
+      3: [[11,2],[11,3],[12,2],[12,3]]
+    };
+
+    const HOME_FINISH_POS = {
+      0: [7,6],
+      1: [6,7],
+      2: [7,8],
+      3: [8,7]
+    };
+
+    // ==========================================
+    // 2. GAME & REMOTE STATE + CROSS-TAB SYNC
+    // ==========================================
+    let currentPlayerCount = 2;
+    let activePlayers = [0, 2];
+    let turnIdx = 0;
+    // step: -1 = base, 0..50 = outer track, 51..55 = home stretch, 56 = finished
+    let tokens = [
+      [-1, -1, -1, -1],
+      [-1, -1, -1, -1],
+      [-1, -1, -1, -1],
+      [-1, -1, -1, -1]
+    ];
+    let diceValue = 6;
+    let isRolling = false;
+    let awaitingMove = false;
+    let consecutiveSixes = 0;
+
+    // Remote Dice Queue (shared across tabs via BroadcastChannel + localStorage)
+    let diceQueue = [];
+    const STORAGE_KEY = 'ludo_remote_dice_queue_v1';
+    const syncChannel = ('BroadcastChannel' in window) ? new BroadcastChannel('ludo_remote_sync') : null;
+
+    function loadQueueFromStorage() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed)) diceQueue = parsed;
+        }
+      } catch (e) {}
+    }
+
+    function saveAndBroadcastQueue() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(diceQueue));
+      } catch (e) {}
+      if (syncChannel) {
+        syncChannel.postMessage({ type: 'QUEUE_UPDATED', queue: diceQueue });
+      }
+      renderRemoteUI();
+    }
+
+    if (syncChannel) {
+      syncChannel.onmessage = (event) => {
+        if (event.data && event.data.type === 'QUEUE_UPDATED') {
+          diceQueue = event.data.queue || [];
+          renderRemoteUI();
+        }
+      };
+    }
+
+    window.addEventListener('storage', (e) => {
+      if (e.key === STORAGE_KEY) {
+        loadQueueFromStorage();
+        renderRemoteUI();
+      }
+    });
+
+    // ==========================================
+    // 3. REMOTE CONTROLLER FUNCTIONS
+    // ==========================================
+    function queueDiceNumber(num) {
+      if (diceQueue.length >= 3) {
+        diceQueue.shift(); // keep max 3 queued rolls
+      }
+      diceQueue.push(num);
+      saveAndBroadcastQueue();
+    }
+
+    function removeQueueAt(idx) {
+      diceQueue.splice(idx, 1);
+      saveAndBroadcastQueue();
+    }
+
+    function resetToAutoRandom() {
+      diceQueue = [];
+      saveAndBroadcastQueue();
+    }
+
+    function consumeNextDiceNumber() {
+      if (diceQueue.length > 0) {
+        const forced = diceQueue.shift();
+        saveAndBroadcastQueue();
+        return { value: forced, controlled: true };
+      }
+      return { value: Math.floor(Math.random() * 6) + 1, controlled: false };
+    }
+
+    function renderRemoteUI() {
+      const statusCard = document.getElementById('remoteStatusCard');
+      const statusText = document.getElementById('remoteStatusText');
+      const subText = document.getElementById('remoteSubText');
+      const chipsWrap = document.getElementById('queueChipsContainer');
+
+      if (diceQueue.length > 0) {
+        statusCard.className = 'p-3.5 rounded-2xl bg-amber-500/15 border border-amber-400/50 mb-4 transition-all';
+        statusText.className = 'text-base sm:text-lg font-bold text-amber-300 mt-0.5';
+        statusText.textContent = `Locked Next Roll: ${diceQueue[0]} ${diceQueue.length > 1 ? `(+${diceQueue.length - 1} queued)` : ''}`;
+        subText.textContent = 'Ready! When the player taps the dice on the board, this exact number will roll.';
+
+        chipsWrap.innerHTML = diceQueue.map((num, idx) => `
+          <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl ${idx === 0 ? 'bg-amber-400 text-slate-950 font-bold' : 'bg-slate-800 text-white border border-slate-600'} text-sm shadow">
+            <span>${idx === 0 ? 'Next:' : `#${idx + 1}:`}</span>
+            <span class="font-game text-base">${num}</span>
+            <button onclick="removeQueueAt(${idx})" class="ml-1 text-xs opacity-75 hover:opacity-100 font-bold">✕</button>
+          </div>
+        `).join('');
+      } else {
+        statusCard.className = 'p-3.5 rounded-2xl bg-slate-800 border border-slate-700 mb-4 transition-all';
+        statusText.className = 'text-base sm:text-lg font-bold text-emerald-400 mt-0.5';
+        statusText.textContent = 'Auto Random Mode';
+        subText.textContent = 'Tap any number below to force the next roll on the Ludo board.';
+        chipsWrap.innerHTML = `<span class="text-xs text-slate-500 italic">Queue empty — rolling normal random numbers</span>`;
+      }
+    }
+
+    // ==========================================
+    // 4. LUDO GAMEPLAY LOGIC
+    // ==========================================
+    function getCurrentPlayerId() {
+      return activePlayers[turnIdx];
+    }
+
+    function toOuterTrackIndex(playerId, step) {
+      if (step < 0 || step > 50) return null;
+      return (START_TRACK_INDEX[playerId] + step) % 52;
+    }
+
+    function getTokenCoord(playerId, tokenIdx) {
+      const step = tokens[playerId][tokenIdx];
+      if (step === -1) return BASE_SLOTS[playerId][tokenIdx];
+      if (step >= 0 && step <= 50) {
+        const idx = toOuterTrackIndex(playerId, step);
+        return OUTER_TRACK[idx];
+      }
+      if (step >= 51 && step <= 55) {
+        return HOME_STRETCH[playerId][step - 51];
+      }
+      return HOME_FINISH_POS[playerId];
+    }
+
+    function getMovableTokens(playerId, roll) {
+      const movable = [];
+      for (let t = 0; t < 4; t++) {
+        const step = tokens[playerId][t];
+        if (step === -1 && roll === 6) {
+          movable.push(t);
+        } else if (step >= 0 && step + roll <= 56) {
+          movable.push(t);
+        }
+      }
+      return movable;
+    }
+
+    function handleDiceClick() {
+      if (isRolling || awaitingMove) return;
+
+      isRolling = true;
+      const diceEl = document.getElementById('diceBtn');
+      diceEl.classList.add('dice-rolling');
+      document.getElementById('diceHint').textContent = 'ROLLING...';
+
+      const outcome = consumeNextDiceNumber();
+
+      setTimeout(() => {
+        diceEl.classList.remove('dice-rolling');
+        isRolling = false;
+        diceValue = outcome.value;
+        renderDiceFace(diceValue);
+
+        const pId = getCurrentPlayerId();
+        const pName = PLAYERS[pId].name;
+
+        if (diceValue === 6) {
+          consecutiveSixes++;
+          if (consecutiveSixes === 3) {
+            consecutiveSixes = 0;
+            setStatus(`${pName} rolled three 6s in a row! Turn passed.`);
+            setTimeout(() => nextTurn(), 750);
+            return;
+          }
+        } else {
+          consecutiveSixes = 0;
+        }
+
+        const movable = getMovableTokens(pId, diceValue);
+        if (movable.length === 0) {
+          setStatus(`${pName} rolled ${diceValue} — no valid move.`);
+          document.getElementById('diceHint').textContent = 'NO MOVE';
+          setTimeout(() => {
+            if (diceValue === 6) {
+              setStatus(`${pName} gets a bonus roll for 6!`);
+              document.getElementById('diceHint').textContent = 'TAP DICE';
+            } else {
+              nextTurn();
+            }
+          }, 700);
+        } else if (movable.length === 1) {
+          executeTokenMove(movable[0]);
+        } else {
+          awaitingMove = true;
+          setStatus(`${pName} rolled ${diceValue} — tap a glowing token to move!`);
+          document.getElementById('diceHint').textContent = 'PICK TOKEN';
+          renderBoard();
+        }
+      }, 380);
+    }
+
+    function executeTokenMove(tokenIdx) {
+      const pId = getCurrentPlayerId();
+      const pName = PLAYERS[pId].name;
+      const oldStep = tokens[pId][tokenIdx];
+      let newStep = oldStep;
+      let bonusRoll = (diceValue === 6);
+      let capturedOpponent = false;
+
+      if (oldStep === -1 && diceValue === 6) {
+        newStep = 0;
+      } else if (oldStep >= 0 && oldStep + diceValue <= 56) {
+        newStep = oldStep + diceValue;
+        if (newStep === 56) {
+          bonusRoll = true;
+        }
+      }
+
+      // Check capture on shared outer track (0..50) outside safe star cells
+      if (newStep >= 0 && newStep <= 50) {
+        const landedOuter = toOuterTrackIndex(pId, newStep);
+        if (!SAFE_TRACK_INDICES.has(landedOuter)) {
+          for (const otherId of activePlayers) {
+            if (otherId === pId) continue;
+            for (let t = 0; t < 4; t++) {
+              const otherStep = tokens[otherId][t];
+              if (otherStep >= 0 && otherStep <= 50) {
+                const otherOuter = toOuterTrackIndex(otherId, otherStep);
+                if (otherOuter === landedOuter) {
+                  tokens[otherId][t] = -1; // captured! back to base
+                  capturedOpponent = true;
+                  bonusRoll = true;
+                }
+              }
+            }
+          }
+        }
+      }
+
+      tokens[pId][tokenIdx] = newStep;
+      awaitingMove = false;
+      renderBoard();
+      renderPlayerSummary();
+
+      // Check Win Condition (all 4 tokens at step 56)
+      if (tokens[pId].every(s => s === 56)) {
+        document.getElementById('winnerTitle').textContent = `${pName} Wins the Match!`;
+        document.getElementById('winnerModal').classList.remove('hidden');
+        return;
+      }
+
+      if (capturedOpponent) {
+        setStatus(`💥 ${pName} captured an opponent token! Bonus roll!`);
+        document.getElementById('diceHint').textContent = 'BONUS ROLL';
+      } else if (newStep === 56) {
+        setStatus(`🏠 ${pName} got a token Home! Bonus roll!`);
+        document.getElementById('diceHint').textContent = 'BONUS ROLL';
+      } else if (bonusRoll) {
+        setStatus(`🎲 ${pName} rolled 6! Bonus roll!`);
+        document.getElementById('diceHint').textContent = 'BONUS ROLL';
+      } else {
+        nextTurn();
+      }
+    }
+
+    function nextTurn() {
+      consecutiveSixes = 0;
+      awaitingMove = false;
+      turnIdx = (turnIdx + 1) % activePlayers.length;
+      updateTurnIndicator();
+      renderBoard();
+    }
+
+    function updateTurnIndicator() {
+      const p = PLAYERS[getCurrentPlayerId()];
+      const badge = document.getElementById('turnBadge');
+      const dot = document.getElementById('turnDot');
+      const text = document.getElementById('turnText');
+
+      badge.className = `px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-bold tracking-wide border flex items-center gap-2 ${p.badgeBg}`;
+      dot.className = `w-2.5 h-2.5 rounded-full animate-ping ${p.dotBg}`;
+      text.textContent = `${p.name}'s Turn`;
+      setStatus(`${p.name}'s turn — tap the dice to roll!`);
+      document.getElementById('diceHint').textContent = 'TAP DICE';
+    }
+
+    function setStatus(msg) {
+      document.getElementById('statusBanner').textContent = msg;
+    }
+
+    // ==========================================
+    // 5. RENDERING BOARD, TOKENS & 3D DICE
+    // ==========================================
+    function renderDiceFace(val) {
+      // 3x3 grid indices (0..8) for pips
+      const pipMap = {
+        1: [4],
+        2: [2, 6],
+        3: [2, 4, 6],
+        4: [0, 2, 6, 8],
+        5: [0, 2, 4, 6, 8],
+        6: [0, 2, 3, 5, 6, 8]
+      };
+      const active = new Set(pipMap[val] || [4]);
+      const diceEl = document.getElementById('diceBtn');
+      diceEl.innerHTML = Array.from({ length: 9 }, (_, i) => {
+        if (!active.has(i)) return `<div></div>`;
+        const isRedPip = (val === 1 || val === 6);
+        return `<div class="pip ${isRedPip ? 'pip-red' : ''}"></div>`;
+      }).join('');
+    }
+
+    function getCellClass(r, c) {
+      // 4 Corner 6x6 bases
+      if (r < 6 && c < 6) return 'base-red';
+      if (r < 6 && c > 8) return 'base-green';
+      if (r > 8 && c > 8) return 'base-yellow';
+      if (r > 8 && c < 6) return 'base-blue';
+
+      // Center 3x3 home
+      if (r >= 6 && r <= 8 && c >= 6 && c <= 8) return 'center-home';
+
+      // Colored Home Stretches
+      if (r === 7 && c >= 1 && c <= 5) return 'tile-red';
+      if (c === 7 && r >= 1 && r <= 5) return 'tile-green';
+      if (r === 7 && c >= 9 && c <= 13) return 'tile-yellow';
+      if (c === 7 && r >= 9 && r <= 13) return 'tile-blue';
+
+      // Colored Start Squares
+      if (r === 6 && c === 1) return 'tile-red-strong';
+      if (r === 1 && c === 8) return 'tile-green-strong';
+      if (r === 8 && c === 13) return 'tile-yellow-strong';
+      if (r === 13 && c === 6) return 'tile-blue-strong';
+
+      return 'bg-white';
+    }
+
+    function isSafeSquare(r, c) {
+      const idx = OUTER_TRACK.findIndex(([tr, tc]) => tr === r && tc === c);
+      return idx !== -1 && SAFE_TRACK_INDICES.has(idx);
+    }
+
+    function renderBoard() {
+      const boardEl = document.getElementById('ludoBoard');
+      const currentP = getCurrentPlayerId();
+      const movableSet = awaitingMove ? new Set(getMovableTokens(currentP, diceValue)) : new Set();
+
+      // Build map of "r_c" -> list of { playerId, tokenIdx }
+      const cellMap = {};
+      for (const pId of activePlayers) {
+        for (let t = 0; t < 4; t++) {
+          const [tr, tc] = getTokenCoord(pId, t);
+          const key = `${tr}_${tc}`;
+          if (!cellMap[key]) cellMap[key] = [];
+          cellMap[key].push({ playerId: pId, tokenIdx: t });
+        }
+      }
+
+      let html = '';
+      for (let r = 0; r < 15; r++) {
+        for (let c = 0; c < 15; c++) {
+          const cellClass = getCellClass(r, c);
+          const safe = isSafeSquare(r, c);
+          const occupants = cellMap[`${r}_${c}`] || [];
+
+          // Render inner white base pocket circles on base slots
+          let basePocket = '';
+          const isBaseSlot =
+            ((r === 2 || r === 3) && (c === 2 || c === 3)) ||
+            ((r === 2 || r === 3) && (c === 11 || c === 12)) ||
+            ((r === 11 || r === 12) && (c === 11 || c === 12)) ||
+            ((r === 11 || r === 12) && (c === 2 || c === 3));
+
+          if (isBaseSlot) {
+            basePocket = `<div class="absolute inset-0.5 bg-white rounded-full shadow-inner"></div>`;
+          }
+
+          let innerContent = '';
+          if (occupants.length === 1) {
+            const occ = occupants[0];
+            const canClick = (occ.playerId === currentP && movableSet.has(occ.tokenIdx));
+            innerContent = `
+              <div onclick="${canClick ? `executeTokenMove(${occ.tokenIdx})` : ''}"
+                   class="token ${PLAYERS[occ.playerId].colorClass} ${canClick ? 'token-movable' : ''}">
+              </div>
+            `;
+          } else if (occupants.length > 1) {
+            innerContent = `<div class="multi-token-wrap">
+              ${occupants.map(occ => {
+                const canClick = (occ.playerId === currentP && movableSet.has(occ.tokenIdx));
+                return `<div onclick="${canClick ? `executeTokenMove(${occ.tokenIdx})` : ''}"
+                             class="token ${PLAYERS[occ.playerId].colorClass} ${canClick ? 'token-movable' : ''}"></div>`;
+              }).join('')}
+            </div>`;
+          } else if (safe) {
+            innerContent = `<span class="text-[11px] sm:text-xs text-slate-600/80 select-none leading-none">★</span>`;
+          }
+
+          html += `<div class="ludo-cell ${cellClass}">${basePocket}${innerContent}</div>`;
+        }
+      }
+      boardEl.innerHTML = html;
+    }
+
+    function renderPlayerSummary() {
+      const wrap = document.getElementById('playerSummary');
+      wrap.innerHTML = activePlayers.map(pId => {
+        const p = PLAYERS[pId];
+        const homeCount = tokens[pId].filter(s => s === 56).length;
+        const activeCount = tokens[pId].filter(s => s >= 0 && s < 56).length;
+        const isCurrent = pId === getCurrentPlayerId();
+        return `
+          <div class="px-2.5 py-1.5 rounded-xl border ${isCurrent ? 'border-white/50 bg-slate-700/80' : 'border-slate-700/60 bg-slate-900/60'} flex items-center justify-between">
+            <div class="flex items-center gap-1.5">
+              <span class="w-3 h-3 rounded-full" style="background:${p.bgHex}"></span>
+              <span class="text-xs font-bold text-white">${p.name}</span>
+            </div>
+            <span class="text-[11px] text-slate-300 font-mono">🏠 ${homeCount}/4</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ==========================================
+    // 6. VIEW MODES & SECRET 5-TAP TRIGGER
+    // ==========================================
+    function setViewMode(mode) {
+      const boardSec = document.getElementById('boardSection');
+      const remoteSec = document.getElementById('remoteSection');
+      const mainContainer = document.getElementById('mainContainer');
+
+      document.querySelectorAll('.mode-tab').forEach(btn => {
+        btn.className = 'mode-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-300 hover:text-white';
+      });
+
+      if (mode === 'split') {
+        document.getElementById('btnModeSplit').className = 'mode-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition bg-indigo-600 text-white shadow';
+        boardSec.classList.remove('hidden');
+        remoteSec.classList.remove('hidden');
+        boardSec.className = 'lg:col-span-7 flex flex-col items-center w-full';
+        remoteSec.className = 'lg:col-span-5 flex flex-col items-center w-full';
+        mainContainer.className = 'w-full max-w-6xl px-3 sm:px-6 mt-5 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start';
+      } else if (mode === 'board') {
+        document.getElementById('btnModeBoard').className = 'mode-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition bg-indigo-600 text-white shadow';
+        boardSec.classList.remove('hidden');
+        remoteSec.classList.add('hidden');
+        boardSec.className = 'col-span-12 flex flex-col items-center w-full';
+      } else if (mode === 'remote') {
+        document.getElementById('btnModeRemote').className = 'mode-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition bg-indigo-600 text-white shadow';
+        boardSec.classList.add('hidden');
+        remoteSec.classList.remove('hidden');
+        remoteSec.className = 'col-span-12 flex flex-col items-center w-full';
+      }
+    }
+
+    let secretTapCount = 0;
+    let secretTapTimer = null;
+    function handleSecretFooterTap() {
+      secretTapCount++;
+      clearTimeout(secretTapTimer);
+      secretTapTimer = setTimeout(() => { secretTapCount = 0; }, 2000);
+      if (secretTapCount >= 5) {
+        secretTapCount = 0;
+        document.getElementById('secretDrawerModal').classList.remove('hidden');
+      }
+    }
+
+    function closeSecretModal() {
+      document.getElementById('secretDrawerModal').classList.add('hidden');
+    }
+
+    function startNewGame(playerCount) {
+      currentPlayerCount = playerCount;
+      document.querySelectorAll('.pcount-btn').forEach(b => {
+        b.className = 'pcount-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-300 hover:text-white';
+      });
+      document.getElementById(`pCount${playerCount}`).className = 'pcount-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-indigo-600 text-white';
+
+      if (playerCount === 2) activePlayers = [0, 2]; // Red vs Yellow
+      else if (playerCount === 3) activePlayers = [0, 1, 2];
+      else activePlayers = [0, 1, 2, 3];
+
+      tokens = [
+        [-1, -1, -1, -1],
+        [-1, -1, -1, -1],
+        [-1, -1, -1, -1],
+        [-1, -1, -1, -1]
+      ];
+      turnIdx = 0;
+      consecutiveSixes = 0;
+      awaitingMove = false;
+      isRolling = false;
+      diceValue = 6;
+
+      renderDiceFace(6);
+      updateTurnIndicator();
+      renderBoard();
+      renderPlayerSummary();
+    }
+
+    // Initialize App on Load
+    window.addEventListener('DOMContentLoaded', () => {
+      loadQueueFromStorage();
+      renderRemoteUI();
+      startNewGame(2);
+    });
+  </script>
+</body>
+</html>
